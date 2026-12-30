@@ -42,10 +42,32 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <section id="presets" class="tab hidden">
  <div class="panel">
   <h2>Preset packs</h2>
-  <p class="muted">Start with ready-made Square-1 cases. CS (Cube Shape) and CSP (Cube Shape Parity) are separate packs. Add a pack to your library once, then train it like your own algorithms. Presets are starter collections, not the complete advanced algsets.</p>
+  <p class="muted">Start with ready-made Square-1 cases. Add a pack to your library once, then train it like your own algorithms. Presets are starter collections, not the complete advanced algsets.</p>
   <p class="small">Visualizer note: the current diagram models piece shape, not piece colours or full permutation. PBL cases may therefore look alike in the diagram even when their permutations differ.</p>
   <div id="presetList" class="grid"></div>
   <p class="small" id="presetStatus" aria-live="polite">Choose a pack to add its cases to your library.</p>
+ </div>
+ <div class="panel" id="customPresetPanel">
+  <h2>Build your own preset</h2>
+  <p class="muted">Create a collection, then add cases with their own setup and solution algorithms. Your custom packs are saved in this browser.</p>
+  <form id="packForm">
+   <div class="grid">
+    <div class="field"><label for="packName">Preset name</label><input id="packName" required maxlength="60" placeholder="e.g. My full CSP set"></div>
+    <div class="field"><label for="packCategory">Category</label><select id="packCategory"><option>CS</option><option>CSP</option><option>PBL</option><option>OBLP</option><option>Other</option></select></div>
+   </div>
+   <div class="row"><button class="primary" type="submit">Create preset</button></div>
+  </form>
+  <div id="customPackList" style="margin-top:14px"></div>
+  <div id="packCaseEditor" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px">
+   <h3 id="packEditorTitle">Add a case</h3>
+   <form id="packCaseForm">
+    <div class="field"><label for="packCaseName">Case name</label><input id="packCaseName" required placeholder="Case name / recognition clue"></div>
+    <div class="field"><label for="packCaseSetup">Setup algorithm</label><textarea id="packCaseSetup" required placeholder="Sequence to perform from solved"></textarea></div>
+    <div class="field"><label for="packCaseSolution">Solution algorithm</label><textarea id="packCaseSolution" required placeholder="Algorithm that solves the case"></textarea></div>
+    <div class="field"><label for="packCaseNotes">Notes (optional)</label><textarea id="packCaseNotes" placeholder="Recognition tips or reminders"></textarea></div>
+    <div class="row"><button class="primary" type="submit">Save case</button><button type="button" id="cancelPackCase">Cancel</button></div>
+   </form>
+  </div>
  </div>
  <div class="panel">
   <h2>More case references</h2>
@@ -61,7 +83,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
   <div class="grid">
    <div class="field"><label for="filterCategory">Category</label><select id="filterCategory"><option value="All">All categories</option><option>CS</option><option>CSP</option><option>PBL</option><option>OBLP</option><option>Other</option></select></div>
    <div class="field"><label for="filterSet">Practice set</label><select id="filterSet"><option value="all">All saved algorithms</option><option value="unlearned">Not learned</option><option value="learned">Learned</option></select></div>
-   <div class="field"><label for="filterPack">Preset pack</label><select id="filterPack"><option value="all">All packs / custom</option><option value="cs-starter">CS starter</option><option value="csp-starter">CSP starter</option><option value="pbl-starter">PBL starter</option></select></div>
+   <div class="field"><label for="filterPack">Preset pack</label><select id="filterPack"><option value="all">All packs / custom</option><option value="csp-starter">CSP starter</option><option value="pbl-starter">PBL starter</option></select></div>
   </div>
   <div class="row"><button class="primary" id="nextBtn">Random case</button><button id="revealBtn" disabled>Reveal algorithm</button><button id="learnBtn" disabled>Mark learned</button></div>
  </div>
@@ -99,10 +121,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <script>
 const KEY='square1-lab-v1', MODEKEY='square1-lab-visual-mode';
 let items=[],current=null,editing=null,tilted=false,lastState=null;
+const PACKKEY='squaniscool-custom-packs-v1';let customPacks=[];try{customPacks=JSON.parse(localStorage.getItem(PACKKEY)||'[]')}catch(e){customPacks=[]}let editingPackId=null,editingPackCaseId=null;
 try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
 const $=id=>document.getElementById(id);
 try{$('visualMode').value=localStorage.getItem(MODEKEY)||'diagram'}catch(e){}
 function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
+function savePacks(){localStorage.setItem(PACKKEY,JSON.stringify(customPacks));renderPresets()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='library')renderLibrary();if(b.dataset.tab==='presets')renderPresets()});
 function filtered(){let cat=$('filterCategory').value,set=$('filterSet').value,pack=$('filterPack').value;return items.filter(x=>(cat==='All'||x.category===cat)&&(pack==='all'||x.presetId===pack)&&(set==='all'||(set==='learned'&&x.learned)||(set==='unlearned'&&!x.learned)))}
@@ -171,29 +195,9 @@ $('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify({format:'square1-l
 $('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());let incoming=Array.isArray(data)?data:data.items;if(!Array.isArray(incoming))throw Error('This file does not contain a case collection.');let clean=incoming.filter(x=>x&&typeof x.name==='string'&&typeof x.algorithm==='string').map(x=>({...x,id:crypto.randomUUID(),category:['CS','CSP','PBL','OBLP','Other'].includes(x.category)?x.category:'Other',learned:!!x.learned,notes:x.notes||'',customSetup:x.customSetup||''}));if(!clean.length)throw Error('No valid cases were found.');if(confirm(`Import ${clean.length} cases? Choose OK to add them to your library.`)){items.push(...clean);save();alert('Cases imported.')}}catch(err){alert('Could not import file: '+err.message)}e.target.value=''};
 function render(){let learned=items.filter(x=>x.learned).length;$('totalStat').textContent=items.length;$('learnedStat').textContent=learned;$('remainingStat').textContent=items.length-learned;$('practiceCount').textContent=filtered().length+' matching algorithms';renderLibrary()}
 
-// Starter presets. CS and CSP are deliberately separate collections.
-// CS examples below are transcribed from CubingApp's Square-1 Cube Shape list.
+// Starter presets. Algorithms are transcribed from the cited public Square-1 references.
 // PBL examples are the "Solved on top" starter group, not the full 967-case set.
 const PRESETS=[
- {id:'cs-starter',title:'CS starter',category:'CS',description:'17 starter cube-shape cases from the 1-, 2-, and 3-slice groups. This is a small introduction, not the full 169-case CS collection.',source:'https://cubingapp.com/algorithms/SQ1-Cube-Shape',cases:[
-  ['Kite / Kite','/'],
-  ['Barrel / Barrel','/ (3,3) /'],
-  ['Left Fist / Right Fist','/ (3,0) / (-1,1)'],
-  ['Right Fist / Left Fist','/ (3,0) /'],
-  ['Square / Shield','/ (0,1) / (0,3) /'],
-  ['Shield / Square','/ (-1,0) / (-3,0) /'],
-  ['Muffin / Square','/ (2,0) / (3,0) /'],
-  ['Square / Muffin','/ (0,-2) / (0,-3) /'],
-  ['Left Pawn / Right Pawn','/ (-1,4) / (-3,0) /'],
-  ['Right Pawn / Left Pawn','/ (-4,1) / (3,0) /'],
-  ['Scallop / Scallop','/ (1,2) / (-3,-3) /'],
-  ['Kite / Scallop','/ (2,1) / (0,3) /'],
-  ['Barrel / Kite','/ (-3,0) / (-3,0) /'],
-  ['Muffin / Muffin','/ (-2,0) / (3,3) /'],
-  ['Shield / Shield','/ (1,0) / (-3,-3) /'],
-  ['Kite / Barrel','/ (0,3) / (0,3) /'],
-  ['Scallop / Kite','/ (-1,-2) / (-3,0) /']
- ]},
  {id:'csp-starter',title:'CSP starter',category:'CSP',description:'6 named parity cases to begin practicing.',source:'https://db.speedcubemaster.app/algorithms/csp',cases:[
   ['Star / Star','/ (3,3) / (3,0) / (0,-3) / (-3,0) / (3,3) /'],
   ['Kite / Kite','/ (3,0) / (-3,0) / (0,3) / (0,-3) /'],
@@ -227,7 +231,18 @@ const PRESETS=[
 function normalizePresetAlg(a){return a.replace(/(^|\s)(-?\d+),(-?\d+)(?=\s|$)/g,(_,lead,x,y)=>lead+'('+x+','+y+')').trim()}
 function renderPresets(){
  $('presetList').innerHTML=PRESETS.map(pack=>{let count=items.filter(x=>x.presetId===pack.id).length;return `<div class="panel" style="margin:0"><div class="row space"><span class="pill">${esc(pack.category)}</span><span class="small">${pack.cases.length} cases</span></div><h2 style="margin-top:10px">${esc(pack.title)}</h2><p class="muted">${esc(pack.description)}</p><p class="small">${count?`${count} already in your library`: 'Not added yet'}</p><button class="primary" onclick="addPreset('${pack.id}')">${count?'Train this preset':'Add & start training'}</button><p class="small">Source: <a href="${pack.source}" target="_blank" rel="noopener">View original collection ↗</a></p></div>`}).join('');
+ $('customPackList').innerHTML=customPacks.length?customPacks.map(pack=>{let count=(pack.cases||[]).length;let saved=items.filter(x=>x.presetId===pack.id).length;return `<div class="listitem"><div class="row space"><div><span class="pill">${esc(pack.category)}</span> <strong>${esc(pack.name)}</strong><div class="small">${count} cases · ${saved} in practice library</div></div><div class="row"><button onclick="openPack('${pack.id}')">Manage cases</button><button class="primary" onclick="addCustomPack('${pack.id}')">${saved?'Sync & train':'Add & train'}</button><button class="danger" onclick="deletePack('${pack.id}')">Delete</button></div></div></div>`}).join(''):'<p class="muted">You have not created a custom preset yet.</p>';
+ const sel=$('filterPack');if(sel){let keep=sel.value;sel.innerHTML='<option value="all">All packs / custom</option><option value="unlearned">Not learned</option><option value="learned">Learned</option>'+PRESETS.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join('')+customPacks.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');sel.value=[...Array.from(sel.options)].some(o=>o.value===keep)?keep:'all'}
 }
+$('packForm').onsubmit=e=>{e.preventDefault();let name=$('packName').value.trim();if(!name)return;let pack={id:crypto.randomUUID(),name,category:$('packCategory').value,cases:[]};customPacks.push(pack);$('packForm').reset();savePacks();openPack(pack.id)};
+function openPack(id){editingPackId=id;editingPackCaseId=null;let pack=customPacks.find(p=>p.id===id);if(!pack)return;$('packCaseEditor').classList.remove('hidden');$('packEditorTitle').textContent='Add a case to '+pack.name;$('packCaseForm').reset();$('packCaseForm').dataset.packId=id;$('packCaseForm').dataset.caseId='';$('packCaseForm').onsubmit=savePackCase;renderPackCases(pack)}
+function renderPackCases(pack){let host=$('customPackList');let old=$('packCaseRows');if(old)old.remove();let box=document.createElement('div');box.id='packCaseRows';box.className='panel';box.style.marginTop='10px';box.innerHTML='<h3>Cases in '+esc(pack.name)+'</h3>'+(pack.cases.length?pack.cases.map(c=>`<div class="listitem"><div class="row space"><strong>${esc(c.name)}</strong><div class="row"><button onclick="editPackCase('${pack.id}','${c.id}')">Edit</button><button class="danger" onclick="removePackCase('${pack.id}','${c.id}')">Delete</button></div></div><div class="small">Setup: ${esc(c.setup)}</div><div class="small">Solution: ${esc(c.solution)}</div></div>`).join(''):'<p class="muted">No cases yet. Add the first one above.</p>');host.appendChild(box)}
+function savePackCase(e){e.preventDefault();let pack=customPacks.find(p=>p.id===this.dataset.packId);if(!pack)return;let data={id:this.dataset.caseId||crypto.randomUUID(),name:$('packCaseName').value.trim(),setup:$('packCaseSetup').value.trim(),solution:$('packCaseSolution').value.trim(),notes:$('packCaseNotes').value.trim()};if(!data.name||!data.setup||!data.solution)return;let idx=pack.cases.findIndex(c=>c.id===data.id);if(idx>=0)pack.cases[idx]=data;else pack.cases.push(data);savePacks();openPack(pack.id)}
+function editPackCase(pid,cid){let pack=customPacks.find(p=>p.id===pid),c=pack?.cases.find(x=>x.id===cid);if(!c)return;openPack(pid);editingPackCaseId=cid;$('packCaseForm').dataset.caseId=cid;$('packEditorTitle').textContent='Edit case';$('packCaseName').value=c.name;$('packCaseSetup').value=c.setup;$('packCaseSolution').value=c.solution;$('packCaseNotes').value=c.notes||''}
+function removePackCase(pid,cid){let pack=customPacks.find(p=>p.id===pid);if(!pack||!confirm('Delete this case from the preset?'))return;pack.cases=pack.cases.filter(c=>c.id!==cid);items=items.filter(x=>!(x.presetId===pid&&x.packCaseId===cid));save();savePacks();openPack(pid)}
+function deletePack(id){let pack=customPacks.find(p=>p.id===id);if(!pack||!confirm(`Delete preset "${pack.name}" and its cases from your practice library?`))return;customPacks=customPacks.filter(p=>p.id!==id);items=items.filter(x=>x.presetId!==id);save();savePacks();$('packCaseEditor').classList.add('hidden');let rows=$('packCaseRows');if(rows)rows.remove()}
+$('cancelPackCase').onclick=()=>{editingPackCaseId=null;$('packCaseForm').reset();$('packCaseForm').dataset.caseId='';let pack=customPacks.find(p=>p.id===editingPackId);if(pack){$('packEditorTitle').textContent='Add a case to '+pack.name}}
+function addCustomPack(id){let pack=customPacks.find(p=>p.id===id);if(!pack)return;let existing=new Set(items.filter(x=>x.presetId===id).map(x=>x.packCaseId));let fresh=pack.cases.filter(c=>!existing.has(c.id)).map(c=>({id:crypto.randomUUID(),presetId:id,packCaseId:c.id,category:pack.category,name:c.name,algorithm:c.solution,customSetup:c.setup,notes:c.notes||'',learned:false}));if(fresh.length)items.push(...fresh);for(let c of pack.cases){let x=items.find(x=>x.presetId===id&&x.packCaseId===c.id);if(x)Object.assign(x,{category:pack.category,name:c.name,algorithm:c.solution,customSetup:c.setup,notes:c.notes||''})}save();renderPresets();$('filterCategory').value=pack.category;$('filterPack').value=id;$('filterSet').value='all';document.querySelector('[data-tab="practice"]').click();next();$('presetStatus').textContent=`Loaded ${pack.name} with ${pack.cases.length} custom cases.`}
 function addPreset(id){
  const pack=PRESETS.find(p=>p.id===id);if(!pack)return;
  const existing=new Set(items.filter(x=>x.presetId===id).map(x=>x.name));
