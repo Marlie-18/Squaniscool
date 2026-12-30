@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Square-1 Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#191b20;--panel2:#20232a;--line:#30343d;--text:#f3f4f6;--muted:#a5aab4;--accent:#d7e0ef;--accentText:#14171c;--danger:#f28b82}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:25px 20px 18px;border-bottom:1px solid var(--line);background:#14161a}
+.wrap{max-width:980px;margin:auto;padding:0 18px}h1{font-size:26px;margin:0;letter-spacing:.02em}header p{margin:4px 0 0;color:var(--muted)}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 13px;border-radius:10px;font:inherit;cursor:pointer}
+button:hover{border-color:#788394}button.active,.primary{background:var(--accent);color:var(--accentText);border-color:var(--accent)}
+button.danger{color:var(--danger)}button:disabled{opacity:.45;cursor:not-allowed}
+main{padding:18px 0 40px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:15px}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;color:var(--muted);font-size:13px;margin:0 0 5px}
+input,select,textarea{width:100%;background:#111318;border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--text);font:inherit}
+textarea{min-height:85px;resize:vertical}.field{margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.space{justify-content:space-between}
+.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}
+.case{font-size:22px;font-weight:650;margin:10px 0;overflow-wrap:anywhere}
+.alg{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:18px;overflow-wrap:anywhere;background:#111318;border:1px solid var(--line);border-radius:10px;padding:13px}
+.stats{display:flex;gap:20px;flex-wrap:wrap}.stat strong{display:block;font-size:22px}
+.listitem{padding:12px 0;border-top:1px solid var(--line)}.listitem:first-child{border-top:0}
+.hidden{display:none!important}.pill{font-size:12px;border:1px solid var(--line);padding:3px 8px;border-radius:99px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.case{font-size:19px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Square-1 Lab</h1><p>Your personal algorithm library + practice trainer.</p></div></header>
+<main class="wrap">
+<nav>
+<button class="active" data-tab="practice">Practice</button>
+<button data-tab="library">Algorithm library</button>
+<button data-tab="add">Add algorithm</button>
+</nav>
+<section id="practice" class="tab">
+ <div class="panel">
+  <div class="row space"><h2>Practice session</h2><span class="pill" id="practiceCount">0 algorithms</span></div>
+  <div class="grid">
+   <div class="field"><label for="filterCategory">Category</label><select id="filterCategory"><option value="All">All categories</option><option>CS</option><option>CSP</option><option>PBL</option><option>OBLP</option><option>Other</option></select></div>
+   <div class="field"><label for="filterSet">Practice set</label><select id="filterSet"><option value="all">All saved algorithms</option><option value="unlearned">Not learned</option><option value="learned">Learned</option></select></div>
+  </div>
+  <div class="row"><button class="primary" id="nextBtn">Random case</button><button id="revealBtn" disabled>Reveal algorithm</button><button id="learnBtn" disabled>Mark learned</button></div>
+ </div>
+ <div class="panel" id="card">
+  <h3 id="caseCategory">READY WHEN YOU ARE</h3>
+  <div class="case" id="caseName">Choose “Random case” to start.</div>
+  <div class="muted" id="caseNotes"></div>
+  <div id="answerArea" class="hidden" style="margin-top:15px"><h3>ALGORITHM</h3><div class="alg" id="answerAlg"></div><p class="muted" id="answerExtra"></p></div>
+  <p class="small" id="cardHint">Add algorithms in the library to build your practice deck.</p>
+ </div>
+ <div class="panel"><h2>Progress</h2><div class="stats"><div class="stat"><strong id="totalStat">0</strong><span class="muted">Saved</span></div><div class="stat"><strong id="learnedStat">0</strong><span class="muted">Learned</span></div><div class="stat"><strong id="remainingStat">0</strong><span class="muted">To practice</span></div></div></div>
+</section>
+<section id="library" class="tab hidden">
+ <div class="panel"><div class="row space"><h2>Your algorithms</h2><input id="search" placeholder="Search cases…" style="max-width:230px"></div><div id="libraryList"></div></div>
+</section>
+<section id="add" class="tab hidden">
+ <div class="panel"><h2 id="formTitle">Add an algorithm</h2>
+  <form id="algForm">
+   <div class="grid">
+    <div class="field"><label for="category">Category</label><select id="category"><option>CS</option><option>CSP</option><option>PBL</option><option>OBLP</option><option>Other</option></select></div>
+    <div class="field"><label for="name">Case name / recognition clue</label><input id="name" required placeholder="e.g. Adjacent swap case"></div>
+   </div>
+   <div class="field"><label for="algorithm">Algorithm</label><textarea id="algorithm" required placeholder="Enter your Square-1 notation…"></textarea></div>
+   <div class="field"><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Recognition tips, setup, AUF, reminders…"></textarea></div>
+   <div class="row"><button class="primary" type="submit">Save algorithm</button><button type="button" id="cancelEdit" class="hidden">Cancel edit</button></div>
+  </form>
+ </div>
+ <div class="panel"><h3>Notation reminder</h3><p class="muted">Store notation exactly how you prefer to write it, including parentheses and slice symbols. This trainer treats the algorithm as text; it does not validate Square-1 legality.</p></div>
+</section>
+</main><footer>Saved in this browser on this device.</footer>
+<script>
+const KEY='square1-lab-v1';let items=[];let current=null;let editing=null;
+try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='library')renderLibrary()});
+function filtered(){let cat=$('filterCategory').value,set=$('filterSet').value;return items.filter(x=>(cat==='All'||x.category===cat)&&(set==='all'||(set==='learned'&&x.learned)||(set==='unlearned'&&!x.learned)))}
+function next(){let pool=filtered();if(!pool.length){current=null;$('caseCategory').textContent='NO MATCHING ALGORITHMS';$('caseName').textContent='Add an algorithm or change your filters.';$('caseNotes').textContent='';$('answerArea').classList.add('hidden');$('revealBtn').disabled=true;$('learnBtn').disabled=true;return}let choices=pool.filter(x=>x.id!==current?.id);if(!choices.length)choices=pool;current=choices[Math.floor(Math.random()*choices.length)];$('caseCategory').textContent=current.category;$('caseName').textContent=current.name;$('caseNotes').textContent=current.notes||'';$('answerAlg').textContent=current.algorithm;$('answerExtra').textContent='';$('answerArea').classList.add('hidden');$('revealBtn').disabled=false;$('learnBtn').disabled=false;$('learnBtn').textContent=current.learned?'Mark not learned':'Mark learned';$('cardHint').textContent='Try to recall the algorithm before revealing it.'}
+$('nextBtn').onclick=next;$('revealBtn').onclick=()=>{if(current)$('answerArea').classList.remove('hidden')};
+$('learnBtn').onclick=()=>{if(!current)return;let x=items.find(x=>x.id===current.id);x.learned=!x.learned;save();$('learnBtn').textContent=x.learned?'Mark not learned':'Mark learned'};
+$('filterCategory').onchange=()=>{current=null;$('caseName').textContent='Choose “Random case” to start.';$('answerArea').classList.add('hidden')};
+$('filterSet').onchange=()=>{current=null;$('caseName').textContent='Choose “Random case” to start.';$('answerArea').classList.add('hidden')};
+$('algForm').onsubmit=e=>{e.preventDefault();let data={category:$('category').value,name:$('name').value.trim(),algorithm:$('algorithm').value.trim(),notes:$('notes').value.trim()};if(editing){let x=items.find(x=>x.id===editing);Object.assign(x,data)}else items.push({...data,id:crypto.randomUUID(),learned:false});resetForm();save();document.querySelector('[data-tab="library"]').click()};
+function resetForm(){$('algForm').reset();editing=null;$('formTitle').textContent='Add an algorithm';$('cancelEdit').classList.add('hidden')}
+$('cancelEdit').onclick=resetForm;
+function edit(id){let x=items.find(x=>x.id===id);editing=id;$('category').value=x.category;$('name').value=x.name;$('algorithm').value=x.algorithm;$('notes').value=x.notes||'';$('formTitle').textContent='Edit algorithm';$('cancelEdit').classList.remove('hidden');document.querySelector('[data-tab="add"]').click()}
+function remove(id){if(confirm('Delete this algorithm?')){items=items.filter(x=>x.id!==id);if(current?.id===id)current=null;save()}}
+function renderLibrary(){let q=$('search').value.toLowerCase();let list=items.filter(x=>(x.name+' '+x.category+' '+x.algorithm).toLowerCase().includes(q));$('libraryList').innerHTML=list.length?list.map(x=>`<div class="listitem"><div class="row space"><div><span class="pill">${esc(x.category)}</span> ${x.learned?'<span class="pill">Learned</span>':''}<div><strong>${esc(x.name)}</strong></div></div><div class="row"><button onclick="edit('${x.id}')">Edit</button><button class="danger" onclick="remove('${x.id}')">Delete</button></div></div><div class="alg" style="margin-top:8px">${esc(x.algorithm)}</div>${x.notes?`<p class="muted">${esc(x.notes)}</p>`:''}</div>`).join(''):'<p class="muted">No algorithms yet. Add your first one in the Add algorithm tab.</p>'}
+$('search').oninput=renderLibrary;
+function render(){let learned=items.filter(x=>x.learned).length;$('totalStat').textContent=items.length;$('learnedStat').textContent=learned;$('remainingStat').textContent=items.length-learned;$('practiceCount').textContent=filtered().length+' matching algorithms';renderLibrary()}
+render();
+</script></body></html>
