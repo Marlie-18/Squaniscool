@@ -49,7 +49,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
  </div>
  <div class="panel" id="customPresetPanel">
   <h2>Build your own preset</h2>
-  <p class="muted">Create a collection, then add cases with their own setup and solution algorithms. Your custom packs are saved in this browser.</p>
+  <p class="muted">Create a collection, then add cases with their own setup and solution algorithms. Custom packs are saved in this browser. Add & train sends the setup to Practice first; the solution stays hidden until you reveal it.</p>
   <form id="packForm">
    <div class="grid">
     <div class="field"><label for="packName">Preset name</label><input id="packName" required maxlength="60" placeholder="e.g. My full CSP set"></div>
@@ -72,6 +72,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
  <div class="panel">
   <h2>More case references</h2>
   <p class="muted">These resources have larger collections and case references. You can use their algorithms to build or expand your own packs.</p>
+  <div class="listitem"><strong>SquanGo — Everything Squan</strong><p class="small">Square-1 resource and reference site.</p><a href="https://squan-go.web.app" target="_blank" rel="noopener">Open SquanGo ↗</a></div>
+  <div class="listitem"><strong>Squanmate</strong><p class="small">Square-1 trainer reference.</p><a href="https://squanmate.cuber.pro" target="_blank" rel="noopener">Open Squanmate ↗</a></div>
+  <div class="listitem"><strong>SpeedCubeDB — Cube Shape</strong><p class="small">User-provided CS case reference. Check the source for case context and alternate algorithms.</p><a href="https://speedcubedb.com/a/SQ1/SQ1CS" target="_blank" rel="noopener">Open CS collection ↗</a></div>
   <div class="listitem"><strong>OBL case guide</strong><p class="small">Case names, recognition, mirrors, and learning progression.</p><a href="https://sq1obl.com/learn/start.html" target="_blank" rel="noopener">Open OBL guide ↗</a></div>
   <div class="listitem"><strong>Square-1 algorithm database</strong><p class="small">CS, CSP, CO, EO, CP, EP, OBL, and PBL categories.</p><a href="https://cuberoot.me/alg/sq1" target="_blank" rel="noopener">Open algorithm database ↗</a></div>
   <div class="listitem"><strong>PBL collection and trainer</strong><p class="small">A large PBL case collection with a trainer and downloadable sheet.</p><a href="https://hcubist.com/learn/algorithms/square1-pbl/" target="_blank" rel="noopener">Open PBL collection ↗</a></div>
@@ -124,6 +127,7 @@ let items=[],current=null,editing=null,tilted=false,lastState=null;
 const PACKKEY='squaniscool-custom-packs-v1';let customPacks=[];try{customPacks=JSON.parse(localStorage.getItem(PACKKEY)||'[]')}catch(e){customPacks=[]}let editingPackId=null,editingPackCaseId=null;
 try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
 const $=id=>document.getElementById(id);
+function uid(){return (window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():'sq1-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}
 try{$('visualMode').value=localStorage.getItem(MODEKEY)||'diagram'}catch(e){}
 function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
 function savePacks(){localStorage.setItem(PACKKEY,JSON.stringify(customPacks));renderPresets()}
@@ -136,7 +140,7 @@ $('learnBtn').onclick=()=>{if(!current)return;let x=items.find(x=>x.id===current
 $('filterCategory').onchange=()=>{current=null;$('caseName').textContent='Choose “Random case” to start.';$('answerArea').classList.add('hidden');renderVisual(null)};
 $('filterSet').onchange=()=>{current=null;$('caseName').textContent='Choose “Random case” to start.';$('answerArea').classList.add('hidden');renderVisual(null)};
 $('filterPack').onchange=()=>{current=null;$('caseName').textContent='Choose “Random case” to start.';$('answerArea').classList.add('hidden');renderVisual(null)};
-$('algForm').onsubmit=e=>{e.preventDefault();let data={category:$('category').value,name:$('name').value.trim(),algorithm:$('algorithm').value.trim(),notes:$('notes').value.trim(),customSetup:$('customSetup').value.trim()};if(editing){let x=items.find(x=>x.id===editing);Object.assign(x,data)}else items.push({...data,id:crypto.randomUUID(),learned:false});resetForm();save();document.querySelector('[data-tab="library"]').click()};
+$('algForm').onsubmit=e=>{e.preventDefault();let data={category:$('category').value,name:$('name').value.trim(),algorithm:$('algorithm').value.trim(),notes:$('notes').value.trim(),customSetup:$('customSetup').value.trim()};if(editing){let x=items.find(x=>x.id===editing);Object.assign(x,data)}else items.push({...data,id:uid(),learned:false});resetForm();save();document.querySelector('[data-tab="library"]').click()};
 function resetForm(){$('algForm').reset();editing=null;$('formTitle').textContent='Add an algorithm';$('cancelEdit').classList.add('hidden')}
 $('cancelEdit').onclick=resetForm;
 function edit(id){let x=items.find(x=>x.id===id);editing=id;$('category').value=x.category;$('name').value=x.name;$('algorithm').value=x.algorithm;$('notes').value=x.notes||'';$('customSetup').value=x.customSetup||'';$('formTitle').textContent='Edit algorithm';$('cancelEdit').classList.remove('hidden');document.querySelector('[data-tab="add"]').click()}
@@ -192,12 +196,31 @@ function renderVisual(item){let mode=$('visualMode').value;$('visualOutput').cla
 $('visualMode').onchange=()=>{localStorage.setItem(MODEKEY,$('visualMode').value);renderVisual(current)};
 $('tiltBtn').onclick=()=>{tilted=!tilted;$('puzzleWrap').style.transform=tilted?'rotateY(18deg)':'rotateY(0deg)'};
 $('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify({format:'square1-lab-cases',version:1,items},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='square1-cases.json';a.click();URL.revokeObjectURL(a.href)};
-$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());let incoming=Array.isArray(data)?data:data.items;if(!Array.isArray(incoming))throw Error('This file does not contain a case collection.');let clean=incoming.filter(x=>x&&typeof x.name==='string'&&typeof x.algorithm==='string').map(x=>({...x,id:crypto.randomUUID(),category:['CS','CSP','PBL','OBLP','Other'].includes(x.category)?x.category:'Other',learned:!!x.learned,notes:x.notes||'',customSetup:x.customSetup||''}));if(!clean.length)throw Error('No valid cases were found.');if(confirm(`Import ${clean.length} cases? Choose OK to add them to your library.`)){items.push(...clean);save();alert('Cases imported.')}}catch(err){alert('Could not import file: '+err.message)}e.target.value=''};
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());let incoming=Array.isArray(data)?data:data.items;if(!Array.isArray(incoming))throw Error('This file does not contain a case collection.');let clean=incoming.filter(x=>x&&typeof x.name==='string'&&typeof x.algorithm==='string').map(x=>({...x,id:uid(),category:['CS','CSP','PBL','OBLP','Other'].includes(x.category)?x.category:'Other',learned:!!x.learned,notes:x.notes||'',customSetup:x.customSetup||''}));if(!clean.length)throw Error('No valid cases were found.');if(confirm(`Import ${clean.length} cases? Choose OK to add them to your library.`)){items.push(...clean);save();alert('Cases imported.')}}catch(err){alert('Could not import file: '+err.message)}e.target.value=''};
 function render(){let learned=items.filter(x=>x.learned).length;$('totalStat').textContent=items.length;$('learnedStat').textContent=learned;$('remainingStat').textContent=items.length-learned;$('practiceCount').textContent=filtered().length+' matching algorithms';renderLibrary()}
 
 // Starter presets. Algorithms are transcribed from the cited public Square-1 references.
 // PBL examples are the "Solved on top" starter group, not the full 967-case set.
 const PRESETS=[
+ {id:'cs-starter',title:'CS starter',category:'CS',description:'17 starter cube-shape cases from the 1-, 2-, and 3-slice groups. This is a small introduction, not the full 169-case CS collection.',source:'https://cubingapp.com/algorithms/SQ1-Cube-Shape',cases:[
+  ['Kite / Kite','/'],
+  ['Barrel / Barrel','/ (3,3) /'],
+  ['Left Fist / Right Fist','/ (3,0) / (-1,1)'],
+  ['Right Fist / Left Fist','/ (3,0) /'],
+  ['Square / Shield','/ (0,1) / (0,3) /'],
+  ['Shield / Square','/ (-1,0) / (-3,0) /'],
+  ['Muffin / Square','/ (2,0) / (3,0) /'],
+  ['Square / Muffin','/ (0,-2) / (0,-3) /'],
+  ['Left Pawn / Right Pawn','/ (-1,4) / (-3,0) /'],
+  ['Right Pawn / Left Pawn','/ (-4,1) / (3,0) /'],
+  ['Scallop / Scallop','/ (1,2) / (-3,-3) /'],
+  ['Kite / Scallop','/ (2,1) / (0,3) /'],
+  ['Barrel / Kite','/ (-3,0) / (-3,0) /'],
+  ['Muffin / Muffin','/ (-2,0) / (3,3) /'],
+  ['Shield / Shield','/ (1,0) / (-3,-3) /'],
+  ['Kite / Barrel','/ (0,3) / (0,3) /'],
+  ['Scallop / Kite','/ (-1,-2) / (-3,0) /']
+ ]},
  {id:'csp-starter',title:'CSP starter',category:'CSP',description:'6 named parity cases to begin practicing.',source:'https://db.speedcubemaster.app/algorithms/csp',cases:[
   ['Star / Star','/ (3,3) / (3,0) / (0,-3) / (-3,0) / (3,3) /'],
   ['Kite / Kite','/ (3,0) / (-3,0) / (0,3) / (0,-3) /'],
@@ -234,19 +257,19 @@ function renderPresets(){
  $('customPackList').innerHTML=customPacks.length?customPacks.map(pack=>{let count=(pack.cases||[]).length;let saved=items.filter(x=>x.presetId===pack.id).length;return `<div class="listitem"><div class="row space"><div><span class="pill">${esc(pack.category)}</span> <strong>${esc(pack.name)}</strong><div class="small">${count} cases · ${saved} in practice library</div></div><div class="row"><button onclick="openPack('${pack.id}')">Manage cases</button><button class="primary" onclick="addCustomPack('${pack.id}')">${saved?'Sync & train':'Add & train'}</button><button class="danger" onclick="deletePack('${pack.id}')">Delete</button></div></div></div>`}).join(''):'<p class="muted">You have not created a custom preset yet.</p>';
  const sel=$('filterPack');if(sel){let keep=sel.value;sel.innerHTML='<option value="all">All packs / custom</option><option value="unlearned">Not learned</option><option value="learned">Learned</option>'+PRESETS.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join('')+customPacks.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');sel.value=[...Array.from(sel.options)].some(o=>o.value===keep)?keep:'all'}
 }
-$('packForm').onsubmit=e=>{e.preventDefault();let name=$('packName').value.trim();if(!name)return;let pack={id:crypto.randomUUID(),name,category:$('packCategory').value,cases:[]};customPacks.push(pack);$('packForm').reset();savePacks();openPack(pack.id)};
+$('packForm').addEventListener('submit',e=>{e.preventDefault();try{let name=$('packName').value.trim();if(!name){$('presetStatus').textContent='Give your preset a name first.';$('packName').focus();return}let pack={id:uid(),name,category:$('packCategory').value,cases:[]};customPacks.push(pack);savePacks();$('packForm').reset();openPack(pack.id);$('presetStatus').textContent=`Created \"${pack.name}\". Now add your first case below.`}catch(err){$('presetStatus').textContent='Could not create the preset: '+(err?.message||'unknown error')}});
 function openPack(id){editingPackId=id;editingPackCaseId=null;let pack=customPacks.find(p=>p.id===id);if(!pack)return;$('packCaseEditor').classList.remove('hidden');$('packEditorTitle').textContent='Add a case to '+pack.name;$('packCaseForm').reset();$('packCaseForm').dataset.packId=id;$('packCaseForm').dataset.caseId='';$('packCaseForm').onsubmit=savePackCase;renderPackCases(pack)}
 function renderPackCases(pack){let host=$('customPackList');let old=$('packCaseRows');if(old)old.remove();let box=document.createElement('div');box.id='packCaseRows';box.className='panel';box.style.marginTop='10px';box.innerHTML='<h3>Cases in '+esc(pack.name)+'</h3>'+(pack.cases.length?pack.cases.map(c=>`<div class="listitem"><div class="row space"><strong>${esc(c.name)}</strong><div class="row"><button onclick="editPackCase('${pack.id}','${c.id}')">Edit</button><button class="danger" onclick="removePackCase('${pack.id}','${c.id}')">Delete</button></div></div><div class="small">Setup: ${esc(c.setup)}</div><div class="small">Solution: ${esc(c.solution)}</div></div>`).join(''):'<p class="muted">No cases yet. Add the first one above.</p>');host.appendChild(box)}
-function savePackCase(e){e.preventDefault();let pack=customPacks.find(p=>p.id===this.dataset.packId);if(!pack)return;let data={id:this.dataset.caseId||crypto.randomUUID(),name:$('packCaseName').value.trim(),setup:$('packCaseSetup').value.trim(),solution:$('packCaseSolution').value.trim(),notes:$('packCaseNotes').value.trim()};if(!data.name||!data.setup||!data.solution)return;let idx=pack.cases.findIndex(c=>c.id===data.id);if(idx>=0)pack.cases[idx]=data;else pack.cases.push(data);savePacks();openPack(pack.id)}
+function savePackCase(e){e.preventDefault();let pack=customPacks.find(p=>p.id===this.dataset.packId);if(!pack)return;let data={id:this.dataset.caseId||uid(),name:$('packCaseName').value.trim(),setup:$('packCaseSetup').value.trim(),solution:$('packCaseSolution').value.trim(),notes:$('packCaseNotes').value.trim()};if(!data.name||!data.setup||!data.solution){$('presetStatus').textContent='Each case needs a name, setup, and solution algorithm.';return}let idx=pack.cases.findIndex(c=>c.id===data.id);if(idx>=0)pack.cases[idx]=data;else pack.cases.push(data);savePacks();openPack(pack.id);$('presetStatus').textContent=`Saved \"${data.name}\" in \"${pack.name}\".`}
 function editPackCase(pid,cid){let pack=customPacks.find(p=>p.id===pid),c=pack?.cases.find(x=>x.id===cid);if(!c)return;openPack(pid);editingPackCaseId=cid;$('packCaseForm').dataset.caseId=cid;$('packEditorTitle').textContent='Edit case';$('packCaseName').value=c.name;$('packCaseSetup').value=c.setup;$('packCaseSolution').value=c.solution;$('packCaseNotes').value=c.notes||''}
 function removePackCase(pid,cid){let pack=customPacks.find(p=>p.id===pid);if(!pack||!confirm('Delete this case from the preset?'))return;pack.cases=pack.cases.filter(c=>c.id!==cid);items=items.filter(x=>!(x.presetId===pid&&x.packCaseId===cid));save();savePacks();openPack(pid)}
 function deletePack(id){let pack=customPacks.find(p=>p.id===id);if(!pack||!confirm(`Delete preset "${pack.name}" and its cases from your practice library?`))return;customPacks=customPacks.filter(p=>p.id!==id);items=items.filter(x=>x.presetId!==id);save();savePacks();$('packCaseEditor').classList.add('hidden');let rows=$('packCaseRows');if(rows)rows.remove()}
 $('cancelPackCase').onclick=()=>{editingPackCaseId=null;$('packCaseForm').reset();$('packCaseForm').dataset.caseId='';let pack=customPacks.find(p=>p.id===editingPackId);if(pack){$('packEditorTitle').textContent='Add a case to '+pack.name}}
-function addCustomPack(id){let pack=customPacks.find(p=>p.id===id);if(!pack)return;let existing=new Set(items.filter(x=>x.presetId===id).map(x=>x.packCaseId));let fresh=pack.cases.filter(c=>!existing.has(c.id)).map(c=>({id:crypto.randomUUID(),presetId:id,packCaseId:c.id,category:pack.category,name:c.name,algorithm:c.solution,customSetup:c.setup,notes:c.notes||'',learned:false}));if(fresh.length)items.push(...fresh);for(let c of pack.cases){let x=items.find(x=>x.presetId===id&&x.packCaseId===c.id);if(x)Object.assign(x,{category:pack.category,name:c.name,algorithm:c.solution,customSetup:c.setup,notes:c.notes||''})}save();renderPresets();$('filterCategory').value=pack.category;$('filterPack').value=id;$('filterSet').value='all';document.querySelector('[data-tab="practice"]').click();next();$('presetStatus').textContent=`Loaded ${pack.name} with ${pack.cases.length} custom cases.`}
+function addCustomPack(id){let pack=customPacks.find(p=>p.id===id);if(!pack)return;let existing=new Set(items.filter(x=>x.presetId===id).map(x=>x.packCaseId));let fresh=pack.cases.filter(c=>!existing.has(c.id)).map(c=>({id:uid(),presetId:id,packCaseId:c.id,category:pack.category,name:c.name,algorithm:c.solution,customSetup:c.setup,notes:c.notes||'',learned:false}));if(fresh.length)items.push(...fresh);for(let c of pack.cases){let x=items.find(x=>x.presetId===id&&x.packCaseId===c.id);if(x)Object.assign(x,{category:pack.category,name:c.name,algorithm:c.solution,customSetup:c.setup,notes:c.notes||''})}save();renderPresets();$('filterCategory').value=pack.category;$('filterPack').value=id;$('filterSet').value='all';document.querySelector('[data-tab="practice"]').click();next();$('presetStatus').textContent=`Loaded ${pack.name} with ${pack.cases.length} custom cases.`}
 function addPreset(id){
  const pack=PRESETS.find(p=>p.id===id);if(!pack)return;
  const existing=new Set(items.filter(x=>x.presetId===id).map(x=>x.name));
- const fresh=pack.cases.filter(c=>!existing.has(c[0])).map(c=>({id:crypto.randomUUID(),category:pack.category,name:c[0],algorithm:normalizePresetAlg(c[1]),notes:`Preset: ${pack.title}. Check the source reference for case context and alternatives.`,customSetup:'',learned:false,presetId:id}));
+ const fresh=pack.cases.filter(c=>!existing.has(c[0])).map(c=>({id:uid(),category:pack.category,name:c[0],algorithm:normalizePresetAlg(c[1]),notes:`Preset: ${pack.title}. Check the source reference for case context and alternatives.`,customSetup:'',learned:false,presetId:id}));
  if(fresh.length){items.push(...fresh);save();}
  $('filterCategory').value=pack.category;$('filterPack').value=pack.id;$('filterSet').value='all';
  document.querySelector('[data-tab="practice"]').click();next();
